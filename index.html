@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>輸出積載シミュレーター v12.2</title>
+    <title>輸出積載シミュレーター v13.0</title>
     <style>
         :root {
             --primary: #3b82f6; --accent: #10b981; --danger: #ef4444;
             --bg: #0f172a; --panel: rgba(30, 41, 59, 0.98); --text: #f8fafc;
             --wood: #a16207; --save: #ec4899; --reset: #6366f1;
         }
-        body { margin: 0; overflow: hidden; font-family: 'Inter', 'Meiryo', sans-serif; background: var(--bg); color: var(--text); touch-action: none; width: 100vw; height: 100vh; }
+        body { margin: 0; overflow: hidden; font-family: 'Inter', 'Meiryo', sans-serif; background: var(--bg); color: var(--text); touch-action: none; width: 100vw; height: 100vh; user-select: none; }
         
         #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; padding: 0; box-sizing: border-box; }
         
@@ -106,7 +106,7 @@
     }
     </script>
 </head>
-<body>
+<body oncontextmenu="return false;">
 
 <div class="floating-top-right">
     <button class="float-btn" onclick="toggleFullscreen()">📱 全画面</button>
@@ -124,10 +124,14 @@
         <div class="panel-content">
             <div style="color:var(--accent); font-weight:800; font-size:16px; margin-bottom:10px; letter-spacing: 1px;">JAPAN EXPORT PRO</div>
             
-            <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">コンテナサイズ選択</div>
-            <div class="btn-row" style="margin-bottom: 15px;">
+            <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">選択中のコンテナサイズ変更</div>
+            <div class="btn-row" style="margin-bottom: 8px;">
                 <button id="btn20ft" class="filter-btn" onclick="setContainer(20)">20ft<br><span style="font-size:8px; font-weight:normal;">5.9 x 2.39 (入口2.28)</span></button>
                 <button id="btn40ft" class="filter-btn cont-active" onclick="setContainer(40)">40ft HC<br><span style="font-size:8px; font-weight:normal;">12.0 x 2.69 (入口2.585)</span></button>
+            </div>
+            <div class="btn-row" style="margin-bottom: 15px;">
+                <button class="filter-btn" style="color:#38bdf8; border-color:#0284c7;" onclick="addNewContainer(20)">+ 20ft 追加</button>
+                <button class="filter-btn" style="color:#38bdf8; border-color:#0284c7;" onclick="addNewContainer(40)">+ 40ft 追加</button>
             </div>
 
             <div class="btn-row">
@@ -147,15 +151,17 @@
             <button class="filter-btn" style="width:100%; margin-top:8px; color: #00e5ff; height:40px; font-size:11px;" onclick="toggleDim()">📏 車両寸法を表示</button>
 
             <div id="edit-panel">
-                <div style="color:var(--accent); font-size:10px; margin-bottom:5px; text-align:center;">--- 選択中の車両を編集 ---</div>
-                <div class="inp-g"><label>名称</label><input type="text" id="iN" oninput="liveUpdateName()"></div>
-                <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:5px;">
-                    <div class="inp-g"><label>全長</label><input type="number" id="iC"></div>
-                    <div class="inp-g"><label>全幅</label><input type="number" id="iL"></div>
-                    <div class="inp-g"><label>全高</label><input type="number" id="iA"></div>
+                <div id="edit-title" style="color:var(--accent); font-size:10px; margin-bottom:5px; text-align:center;">--- 選択中の車両を編集 ---</div>
+                <div id="edit-fields">
+                    <div class="inp-g"><label>名称</label><input type="text" id="iN" oninput="liveUpdateName()"></div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:5px;">
+                        <div class="inp-g"><label>全長</label><input type="number" id="iC"></div>
+                        <div class="inp-g"><label>全幅</label><input type="number" id="iL"></div>
+                        <div class="inp-g"><label>全高</label><input type="number" id="iA"></div>
+                    </div>
+                    <button class="main" style="width:100%; background:var(--accent); margin-top:10px;" onclick="saveEdit()">寸法を適用</button>
                 </div>
-                <button class="main" style="width:100%; background:var(--accent); margin-top:10px;" onclick="saveEdit()">寸法を適用</button>
-                <button class="main" style="width:100%; background:var(--danger); margin-top:8px; font-size:10px;" onclick="deleteSelected()">🗑️ この車両を削除</button>
+                <button id="btnDeleteObj" class="main" style="width:100%; background:var(--danger); margin-top:8px; font-size:10px;" onclick="deleteSelected()">🗑️ この車両を削除</button>
             </div>
             
             <div id="alert" class="alert">⚠️ 接触または範囲外です</div>
@@ -214,33 +220,31 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    // Catálogo padrão de segurança caso o JSON externo falhe ou ainda não exista
     const fallbackTractors = [
         { n: "KUBOTA L2201S", c: 246, l: 113, a: 135 },
         { n: "YANMAR F16D", c: 230, l: 105, a: 130 },
-        { n: "ISEKI TU1700", c: 235, l: 110, a: 130 }
+        { n: "ISEKI TU1700", c: 235, l: 110, a: 130 },
+        { n: "KUBOTA GL200", c: 270, l: 125, a: 145 },
+        { n: "KUBOTA B1400", c: 215, l: 105, a: 125 },
+        { n: "YANMAR Ke-4", c: 210, l: 100, a: 125 },
+        { n: "YANMAR AF22", c: 260, l: 115, a: 135 },
+        { n: "ISEKI TX1500", c: 200, l: 105, a: 120 },
+        { n: "MITSUBISHI MT160", c: 220, l: 105, a: 125 }
     ];
 
     let dbTractors = [];
 
     async function carregarCatalogo() {
         try {
-            // O parâmetro ?v= evita que o navegador fique preso em cache antigo quando você atualizar o JSON
             const resposta = await fetch('./tratores.json?v=' + Date.now());
             if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
             dbTractors = await resposta.json();
-            console.log("Catálogo carregado com sucesso:", dbTractors.length, "máquinas.");
         } catch (erro) {
-            console.warn("Aviso: Não foi possível carregar tratores.json. Usando catálogo interno de segurança.", erro);
             dbTractors = fallbackTractors;
         }
     }
 
-    let C_C = 12.03, C_L = 2.35, C_A = 2.69; 
-    let C_DOOR_H = 2.585; 
-    const DOOR_DEPTH = 0.15; 
-    let contType = 40;
-
+    const DOOR_DEPTH = 0.15;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0f172a);
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 1000);
@@ -252,54 +256,150 @@
     
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.zoomSpeed = 2.5; 
+    controls.zoomSpeed = 2.5;
 
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     window.toggleMenu = () => { const p = document.getElementById('mainPanel'); p.classList.toggle('minimized'); document.getElementById('tglBtn').innerHTML = p.classList.contains('minimized') ? "メニュー<br>開く" : "メニュー<br>閉じる"; };
-    
-    window.resetView = () => { 
-        camera.position.set(contType === 40 ? 18 : 12, 12, 12); 
-        controls.target.set(C_C / 2, 0, 0); 
-        controls.update(); 
-    };
 
     scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-    const light = new THREE.PointLight(0xffffff, 150); light.position.set(6, 10, 6); scene.add(light);
+    const light = new THREE.PointLight(0xffffff, 150); light.position.set(6, 12, 6); scene.add(light);
 
-    const vigas = new THREE.Group(); scene.add(vigas);
     const beamMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8 });
-    const doorHeaderMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.5 }); 
-    let doorHeaderMesh = null;
+    const doorHeaderMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.5 });
 
-    function drawContainer() {
-        vigas.clear(); 
+    const containers = [];
+    const vehicles = [];
+    const gDim = new THREE.Group(); scene.add(gDim);
+
+    let activeCont = null;
+    let selecionado = null; // Pode ser um veículo ou um container Group
+    let showDim = false, moveY = false, vis1 = true, vis2 = true;
+    let editMode = false, useSnap = true;
+    let clipboard = null;
+
+    function getContainerSpecs(size) {
+        if (size === 20) return { size: 20, C_C: 5.90, C_L: 2.35, C_A: 2.39, C_DOOR_H: 2.28 };
+        return { size: 40, C_C: 12.03, C_L: 2.35, C_A: 2.69, C_DOOR_H: 2.585 };
+    }
+
+    function createContainerGroup(size = 40, posX = 0, posZ = 0) {
+        const specs = getContainerSpecs(size);
+        const { C_C, C_L, C_A, C_DOOR_H } = specs;
+        const g = new THREE.Group();
+        g.position.set(posX, 0, posZ);
+
         const bt = 0.08;
-        const addB = (w,h,d,x,y,z, mat = beamMat) => { 
-            const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); 
-            m.position.set(x,y,z); 
-            vigas.add(m); 
+        const beams = [];
+        const addB = (w, h, d, x, y, z, mat = beamMat) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            m.position.set(x, y, z);
+            g.add(m);
+            beams.push(m);
             return m;
         };
-        
-        addB(bt, C_A + bt*2, bt, -bt/2, C_A/2, -C_L/2 - bt/2); 
-        addB(bt, C_A + bt*2, bt, -bt/2, C_A/2, C_L/2 + bt/2); 
-        addB(bt, C_A + bt*2, bt, C_C + bt/2, C_A/2, -C_L/2 - bt/2); 
-        addB(bt, C_A + bt*2, bt, C_C + bt/2, C_A/2, C_L/2 + bt/2);
-        
-        addB(C_C, bt, bt, C_C/2, -bt/2, -C_L/2 - bt/2); 
-        addB(C_C, bt, bt, C_C/2, -bt/2, C_L/2 + bt/2); 
-        addB(C_C, bt, bt, C_C/2, C_A + bt/2, -C_L/2 - bt/2); 
-        addB(C_C, bt, bt, C_C/2, C_A + bt/2, C_L/2 + bt/2);
-        
-        addB(bt, bt, C_L, -bt/2, -bt/2, 0); 
-        addB(bt, bt, C_L, C_C + bt/2, -bt/2, 0); 
-        addB(bt, bt, C_L, -bt/2, C_A + bt/2, 0); 
-        addB(bt, bt, C_L, C_C + bt/2, C_A + bt/2, 0);
-        
-        const headerH = C_A - C_DOOR_H; 
-        doorHeaderMesh = addB(DOOR_DEPTH, headerH, C_L, DOOR_DEPTH / 2, C_DOOR_H + headerH / 2, 0, doorHeaderMat);
 
-        light.position.set(C_C/2, C_A + 5, 0);
+        addB(bt, C_A + bt*2, bt, -bt/2, C_A/2, -C_L/2 - bt/2);
+        addB(bt, C_A + bt*2, bt, -bt/2, C_A/2, C_L/2 + bt/2);
+        addB(bt, C_A + bt*2, bt, C_C + bt/2, C_A/2, -C_L/2 - bt/2);
+        addB(bt, C_A + bt*2, bt, C_C + bt/2, C_A/2, C_L/2 + bt/2);
+
+        addB(C_C, bt, bt, C_C/2, -bt/2, -C_L/2 - bt/2);
+        addB(C_C, bt, bt, C_C/2, -bt/2, C_L/2 + bt/2);
+        addB(C_C, bt, bt, C_C/2, C_A + bt/2, -C_L/2 - bt/2);
+        addB(C_C, bt, bt, C_C/2, C_A + bt/2, C_L/2 + bt/2);
+
+        addB(bt, bt, C_L, -bt/2, -bt/2, 0);
+        addB(bt, bt, C_L, C_C + bt/2, -bt/2, 0);
+        addB(bt, bt, C_L, -bt/2, C_A + bt/2, 0);
+        addB(bt, bt, C_L, C_C + bt/2, C_A + bt/2, 0);
+
+        const headerH = C_A - C_DOOR_H;
+        const doorHeaderMesh = addB(DOOR_DEPTH, headerH, C_L, DOOR_DEPTH / 2, C_DOOR_H + headerH / 2, 0, doorHeaderMat);
+
+        // Outline de seleção para o Container
+        const outlineGeo = new THREE.BoxGeometry(C_C + bt*2 + 0.06, C_A + bt*2 + 0.06, C_L + bt*2 + 0.06);
+        outlineGeo.translate(C_C/2, C_A/2, 0);
+        const outline = new THREE.Mesh(outlineGeo, new THREE.MeshBasicMaterial({ color: 0x00f5ff, wireframe: true, transparent: true, opacity: 0.9, depthTest: false }));
+        outline.visible = false;
+        g.add(outline);
+
+        g.userData = { isContainer: true, size, C_C, C_L, C_A, C_DOOR_H, doorHeaderMesh, outline, beams };
+        scene.add(g);
+        containers.push(g);
+        activeCont = g;
+        updateContButtons();
+        return g;
+    }
+
+    function updateContButtons() {
+        const ref = (selecionado && selecionado.userData.isContainer) ? selecionado : (activeCont || containers[0]);
+        if (!ref) return;
+        if (ref.userData.size === 20) {
+            document.getElementById('btn20ft').classList.add('cont-active');
+            document.getElementById('btn40ft').classList.remove('cont-active');
+        } else {
+            document.getElementById('btn40ft').classList.add('cont-active');
+            document.getElementById('btn20ft').classList.remove('cont-active');
+        }
+    }
+
+    window.setContainer = (size, bypassSave = false, skipResetView = false) => {
+        const target = (selecionado && selecionado.userData.isContainer) ? selecionado : (activeCont || containers[0]);
+        if (!target) return;
+        const pos = target.position.clone();
+        const wasSelected = (selecionado === target);
+        const idx = containers.indexOf(target);
+        scene.remove(target);
+        containers.splice(idx, 1);
+
+        const newC = createContainerGroup(size, pos.x, pos.z);
+        if (wasSelected) selecionado = newC;
+        activeCont = newC;
+        updateContButtons();
+        if (!skipResetView) resetView();
+        window.updateDim(); checkCol();
+        if (!bypassSave) saveState();
+    };
+
+    window.addNewContainer = (size) => {
+        let maxZ = 0;
+        containers.forEach(c => { if (c.position.z + c.userData.C_L > maxZ) maxZ = c.position.z + c.userData.C_L; });
+        const newZ = containers.length === 0 ? 0 : maxZ + 1.8;
+        const newC = createContainerGroup(size, 0, newZ);
+        selecionado = newC;
+        highlightSelected();
+        window.updateDim(); checkCol(); saveState();
+    };
+
+    window.resetView = () => {
+        const ref = activeCont || containers[0];
+        const cLen = ref ? ref.userData.C_C : 12.03;
+        const cZ = ref ? ref.position.z : 0;
+        camera.position.set(cLen > 8 ? 18 : 12, 12, cZ + 12);
+        controls.target.set((ref ? ref.position.x : 0) + cLen / 2, 0, cZ);
+        controls.update();
+    };
+
+    function getContainerForVehicle(v) {
+        for (let c of containers) {
+            const { C_C, C_L } = c.userData;
+            if (v.position.x >= c.position.x - 0.5 && v.position.x <= c.position.x + C_C + 0.5 &&
+                v.position.z >= c.position.z - C_L/2 - 0.5 && v.position.z <= c.position.z + C_L/2 + 0.5) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    function getNearestContainer(v) {
+        if (containers.length === 0) return null;
+        let best = containers[0], minDist = Infinity;
+        containers.forEach(c => {
+            const center = new THREE.Vector3(c.position.x + c.userData.C_C/2, 0, c.position.z);
+            const d = v.position.distanceTo(center);
+            if (d < minDist) { minDist = d; best = c; }
+        });
+        return best;
     }
 
     function getCurrentWorldDim(obj) {
@@ -310,22 +410,17 @@
         return { w: w, d: d };
     }
 
-    window.setContainer = (size, bypassSave = false, skipResetView = false) => {
-        if (size === 20) { C_C = 5.90; C_A = 2.39; C_DOOR_H = 2.28; contType = 20; document.getElementById('btn20ft').classList.add('cont-active'); document.getElementById('btn40ft').classList.remove('cont-active'); } 
-        else { C_C = 12.03; C_A = 2.69; C_DOOR_H = 2.585; contType = 40; document.getElementById('btn40ft').classList.add('cont-active'); document.getElementById('btn20ft').classList.remove('cont-active'); }
-        drawContainer(); if (!skipResetView) resetView(); window.updateDim(); checkCol(); if(!bypassSave) saveState();
-    };
-
-    drawContainer(); resetView();
-
     window.clearAll = () => {
-        if(vehicles.length === 0) return;
-        if(confirm("すべて削除しますか？")) { vehicles.forEach(v => scene.remove(v)); vehicles.length = 0; selecionado = null; document.getElementById('edit-panel').style.display = 'none'; window.updateDim(); saveState(); }
+        if (vehicles.length === 0 && containers.length <= 1) return;
+        if (confirm("すべて削除しますか？")) {
+            vehicles.forEach(v => scene.remove(v)); vehicles.length = 0;
+            containers.forEach(c => scene.remove(c)); containers.length = 0;
+            createContainerGroup(40, 0, 0);
+            selecionado = null;
+            document.getElementById('edit-panel').style.display = 'none';
+            resetView(); window.updateDim(); checkCol(); saveState();
+        }
     };
-
-    const vehicles = []; const gDim = new THREE.Group(); scene.add(gDim);
-    let showDim = false, moveY = false, vis1 = true, vis2 = true, selecionado = null;
-    let editMode = false, useSnap = true;
 
     function createDynamicLabel(txt, cor) {
         const can = document.createElement('canvas'); const ctx = can.getContext('2d');
@@ -339,32 +434,25 @@
     function addLine(p1, p2, txt, cor = 0xffffff) {
         const g = new THREE.Group();
         g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineBasicMaterial({ color: cor, depthTest: false, transparent: true })));
-        
         const can = document.createElement('canvas'); const ctx = can.getContext('2d');
-        can.width = 512; 
-        can.height = 128; 
-        
-        ctx.fillStyle = cor; 
-        ctx.font = 'bold 42px sans-serif'; 
-        ctx.textAlign = 'center'; 
-        ctx.fillText(txt, 256, 75); 
-        
+        can.width = 512; can.height = 128;
+        ctx.fillStyle = cor; ctx.font = 'bold 42px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(txt, 256, 75);
         const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(can), depthTest: false, transparent: true }));
-        spr.position.copy(p1).lerp(p2, 0.5); 
+        spr.position.copy(p1).lerp(p2, 0.5);
         if (Math.abs(p1.y - p2.y) > 0.1) spr.position.x += 0.5; else spr.position.y += 0.25;
-        
-        spr.scale.set(2.8, 0.7, 1); 
-        g.add(spr); 
-        return g;
+        spr.scale.set(2.8, 0.7, 1); g.add(spr); return g;
     }
 
     window.updateDim = () => {
         gDim.clear(); if (!showDim) return;
-        const lCor = contType === 40 ? '#00e5ff' : '#a855f7';
-        gDim.add(addLine(new THREE.Vector3(0,-1.2, C_L/2+1.0), new THREE.Vector3(C_C,-1.2, C_L/2+1.0), C_C.toFixed(2)+"m", lCor));
-        gDim.add(addLine(new THREE.Vector3(C_C+0.6, 0, -C_L/2-0.6), new THREE.Vector3(C_C+0.6, C_A, -C_L/2-0.6), C_A.toFixed(2)+"m", lCor));
-        
-        gDim.add(addLine(new THREE.Vector3(-0.5, 0, -C_L/2-0.5), new THREE.Vector3(-0.5, C_DOOR_H, -C_L/2-0.5), C_DOOR_H.toFixed(3)+"m (入口)", '#f59e0b'));
+        containers.forEach(c => {
+            const { size, C_C, C_L, C_A, C_DOOR_H } = c.userData;
+            const px = c.position.x, pz = c.position.z;
+            const lCor = size === 40 ? '#00e5ff' : '#a855f7';
+            gDim.add(addLine(new THREE.Vector3(px, -1.2, pz + C_L/2+1.0), new THREE.Vector3(px + C_C, -1.2, pz + C_L/2+1.0), C_C.toFixed(2)+"m", lCor));
+            gDim.add(addLine(new THREE.Vector3(px + C_C+0.6, 0, pz - C_L/2-0.6), new THREE.Vector3(px + C_C+0.6, C_A, pz - C_L/2-0.6), C_A.toFixed(2)+"m", lCor));
+            gDim.add(addLine(new THREE.Vector3(px - 0.5, 0, pz - C_L/2-0.5), new THREE.Vector3(px - 0.5, C_DOOR_H, pz - C_L/2-0.5), C_DOOR_H.toFixed(3)+"m (入口)", '#f59e0b'));
+        });
 
         vehicles.forEach(v => {
             if (!v.visible || v.userData.type === "wood") return;
@@ -396,7 +484,12 @@
         g.visible = (layer === 'Piso' ? vis1 : vis2); return g;
     }
 
-    function highlightSelected() { vehicles.forEach(v => { v.userData.outline.visible = (v === selecionado && v.visible); }); syncEditPanel(); }
+    function highlightSelected() {
+        vehicles.forEach(v => { v.userData.outline.visible = (v === selecionado && v.visible); });
+        containers.forEach(c => { c.userData.outline.visible = (c === selecionado); });
+        updateContButtons();
+        syncEditPanel();
+    }
 
     window.toggleEditPanel = () => {
         editMode = !editMode; const panel = document.getElementById('edit-panel'); const btn = document.getElementById('btnEditToggle');
@@ -405,6 +498,24 @@
     };
 
     function syncEditPanel() {
+        const panel = document.getElementById('edit-panel');
+        const fields = document.getElementById('edit-fields');
+        const title = document.getElementById('edit-title');
+        const btnDel = document.getElementById('btnDeleteObj');
+
+        if (selecionado && selecionado.userData.isContainer) {
+            panel.style.display = 'block';
+            fields.style.display = 'none';
+            title.innerText = `--- 選択中: ${selecionado.userData.size}ft コンテナ ---`;
+            btnDel.innerText = '🗑️ このコンテナと中身を削除';
+            return;
+        }
+
+        fields.style.display = 'block';
+        title.innerText = '--- 選択中の車両を編集 ---';
+        btnDel.innerText = '🗑️ この車両を削除';
+        if (!editMode) panel.style.display = 'none';
+
         const pName = document.getElementById('iN'); if (!editMode || !pName) return;
         if (!selecionado) { pName.value = ''; document.getElementById('iC').value = ''; document.getElementById('iL').value = ''; document.getElementById('iA').value = ''; return; }
         pName.value = selecionado.userData.nome; document.getElementById('iC').value = selecionado.userData.dim.w; document.getElementById('iL').value = selecionado.userData.dim.d; document.getElementById('iA').value = selecionado.userData.dim.h;
@@ -444,19 +555,98 @@
     window.openWoodModal = () => { document.getElementById('modalWood').style.display = 'flex'; };
     window.addWoodObject = () => {
         const len = parseFloat(document.getElementById('wLen').value); if (!len) return; closeModal('modalWood');
-        const v = createObj("Piso", "角材", len, 9, 9, "wood"); v.position.set(2, 0.0, 0); scene.add(v); vehicles.push(v); selecionado = v;
+        const ref = activeCont || containers[0];
+        const v = createObj("Piso", "角材", len, 9, 9, "wood");
+        v.position.set((ref ? ref.position.x : 0) + 2, 0.0, ref ? ref.position.z : 0);
+        scene.add(v); vehicles.push(v); selecionado = v;
         window.updateDim(); checkCol(); saveState();
     };
 
     function injectObj(n, c, a, l) {
-        const v = createObj(targetL, n, c, a, l, "vehicle"); v.position.set(2, targetL === 'Topo' ? 1.2 : 0.0, 0); scene.add(v); vehicles.push(v); selecionado = v;
+        const ref = activeCont || containers[0];
+        const v = createObj(targetL, n, c, a, l, "vehicle");
+        v.position.set((ref ? ref.position.x : 0) + 2, targetL === 'Topo' ? 1.2 : 0.0, ref ? ref.position.z : 0);
+        scene.add(v); vehicles.push(v); selecionado = v;
         window.updateDim(); checkCol(); saveState();
     }
 
+    // --- COPIAR E COLAR (TRATOR OU CONTAINER INTEIRO) ---
+    function copyToClipboard() {
+        if (!selecionado) return;
+        if (selecionado.userData.isContainer) {
+            const c = selecionado;
+            const inside = vehicles.filter(v => getContainerForVehicle(v) === c).map(v => ({
+                n: v.userData.nome, l: v.userData.layer, t: v.userData.type,
+                d: { ...v.userData.dim },
+                relX: v.position.x - c.position.x,
+                y: v.position.y,
+                relZ: v.position.z - c.position.z,
+                r: v.rotation.y
+            }));
+            clipboard = { type: 'container', size: c.userData.size, items: inside };
+        } else {
+            const d = selecionado.userData;
+            clipboard = {
+                type: 'vehicle', n: d.nome, l: d.layer, t: d.type,
+                d: { ...d.dim }, p: selecionado.position.clone(), r: selecionado.rotation.y
+            };
+        }
+    }
+
+    function pasteFromClipboard() {
+        if (!clipboard) return;
+        if (clipboard.type === 'container') {
+            let maxZ = 0;
+            containers.forEach(c => { if (c.position.z + c.userData.C_L > maxZ) maxZ = c.position.z + c.userData.C_L; });
+            const newZ = containers.length === 0 ? 0 : maxZ + 1.8;
+            const newC = createContainerGroup(clipboard.size, 0, newZ);
+            clipboard.items.forEach(i => {
+                const nv = createObj(i.l, i.n, i.d.w, i.d.h, i.d.d, i.t);
+                nv.position.set(newC.position.x + i.relX, i.y, newC.position.z + i.relZ);
+                nv.rotation.y = i.r;
+                scene.add(nv); vehicles.push(nv);
+            });
+            selecionado = newC;
+            window.updateDim(); checkCol(); saveState();
+        } else if (clipboard.type === 'vehicle') {
+            const c = createObj(clipboard.l, clipboard.n, clipboard.d.w, clipboard.d.h, clipboard.d.d, clipboard.t);
+            c.position.copy(clipboard.p);
+            c.position.x += 0.4;
+            c.rotation.y = clipboard.r;
+            clipboard.p.copy(c.position);
+            scene.add(c); vehicles.push(c); selecionado = c;
+            window.updateDim(); checkCol(); saveState();
+        }
+    }
+
+    window.copyVehicle = () => {
+        if (!selecionado) return;
+        copyToClipboard();
+        pasteFromClipboard();
+    };
+
+    // --- ATALHOS DE TECLADO (CTRL+C, CTRL+V, DEL, BACKSPACE, ESC) ---
     window.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+            if (selecionado) { e.preventDefault(); copyToClipboard(); }
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+            if (clipboard) { e.preventDefault(); pasteFromClipboard(); }
+            return;
+        }
         if (e.key === 'Delete' || e.key === 'Backspace') {
             if (selecionado) { e.preventDefault(); deleteSelected(); }
+            return;
+        }
+        if (e.key === 'Escape') {
+            if (selecionado && selecionado.userData.isContainer) {
+                e.preventDefault(); deleteSelected();
+            } else {
+                selecionado = null; highlightSelected();
+            }
         }
     });
 
@@ -466,33 +656,78 @@
     window.toggleMoveMode = () => { moveY = !moveY; const btn = document.getElementById('btnMode'); btn.innerHTML = moveY ? "↕️ 高さ" : "↔️ 水平"; btn.style.background = moveY ? "#b45309" : "#1e293b"; };
     
     window.deleteSelected = () => { 
-        if (!selecionado) return; scene.remove(selecionado); vehicles.splice(vehicles.indexOf(selecionado), 1); selecionado = null; 
-        document.getElementById('edit-panel').style.display = 'none'; document.getElementById('btnEditToggle').classList.remove('edit-active'); editMode = false;
+        if (!selecionado) return;
+        if (selecionado.userData.isContainer) {
+            const c = selecionado;
+            const inside = vehicles.filter(v => getContainerForVehicle(v) === c);
+            inside.forEach(v => { scene.remove(v); vehicles.splice(vehicles.indexOf(v), 1); });
+            if (containers.length > 1) {
+                scene.remove(c);
+                containers.splice(containers.indexOf(c), 1);
+                activeCont = containers[0];
+            }
+            selecionado = null;
+        } else {
+            scene.remove(selecionado);
+            vehicles.splice(vehicles.indexOf(selecionado), 1);
+            selecionado = null;
+        }
+        document.getElementById('edit-panel').style.display = 'none';
+        document.getElementById('btnEditToggle').classList.remove('edit-active');
+        editMode = false;
         window.updateDim(); checkCol(); saveState(); 
     };
     
-    window.copyVehicle = () => { if (!selecionado) return; const d = selecionado.userData; const c = createObj(d.layer, d.nome, d.dim.w, d.dim.h, d.dim.d, d.type); c.position.copy(selecionado.position); c.position.x += 0.4; scene.add(c); vehicles.push(c); selecionado = c; window.updateDim(); checkCol(); saveState(); };
-    window.toggleVertical = () => { if (!selecionado) return; const d = selecionado.userData.dim; const pos = selecionado.position.clone(), rot = selecionado.rotation.clone(), lay = selecionado.userData.layer, type = selecionado.userData.type, name = selecionado.userData.nome; scene.remove(selecionado); vehicles.splice(vehicles.indexOf(selecionado), 1); const n = createObj(lay, name, d.h, d.w, d.d, type); n.position.copy(pos); n.rotation.copy(rot); scene.add(n); vehicles.push(n); selecionado = n; window.updateDim(); checkCol(); saveState(); };
-    window.liveUpdateName = () => { if (!selecionado) return; selecionado.userData.nome = document.getElementById('iN').value; };
+    window.toggleVertical = () => { if (!selecionado || selecionado.userData.isContainer) return; const d = selecionado.userData.dim; const pos = selecionado.position.clone(), rot = selecionado.rotation.clone(), lay = selecionado.userData.layer, type = selecionado.userData.type, name = selecionado.userData.nome; scene.remove(selecionado); vehicles.splice(vehicles.indexOf(selecionado), 1); const n = createObj(lay, name, d.h, d.w, d.d, type); n.position.copy(pos); n.rotation.copy(rot); scene.add(n); vehicles.push(n); selecionado = n; window.updateDim(); checkCol(); saveState(); };
+    window.liveUpdateName = () => { if (!selecionado || selecionado.userData.isContainer) return; selecionado.userData.nome = document.getElementById('iN').value; };
     
     window.saveEdit = () => { 
-        if (!selecionado) return; const n = document.getElementById('iN').value, w = parseFloat(document.getElementById('iC').value), d = parseFloat(document.getElementById('iL').value), h = parseFloat(document.getElementById('iA').value); const pos = selecionado.position.clone(), rot = selecionado.rotation.clone(), lay = selecionado.userData.layer, type = selecionado.userData.type; 
+        if (!selecionado || selecionado.userData.isContainer) return; const n = document.getElementById('iN').value, w = parseFloat(document.getElementById('iC').value), d = parseFloat(document.getElementById('iL').value), h = parseFloat(document.getElementById('iA').value); const pos = selecionado.position.clone(), rot = selecionado.rotation.clone(), lay = selecionado.userData.layer, type = selecionado.userData.type; 
         scene.remove(selecionado); vehicles.splice(vehicles.indexOf(selecionado), 1); const nv = createObj(lay, n, w, h, d, type); nv.position.copy(pos); nv.rotation.copy(rot); scene.add(nv); vehicles.push(nv); selecionado = nv; 
         window.updateDim(); checkCol(); saveState();
     };
     
-    window.saveToFile = () => { const data = { c: contType, v: vehicles.map(v => ({ n: v.userData.nome, l: v.userData.layer, t: v.userData.type, d: v.userData.dim, p: v.position, r: v.rotation.y })) }; const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Plan_${contType}ft.json`; a.click(); };
+    window.saveToFile = () => {
+        const data = {
+            containers: containers.map(c => ({ size: c.userData.size, x: c.position.x, z: c.position.z })),
+            v: vehicles.map(v => ({ n: v.userData.nome, l: v.userData.layer, t: v.userData.type, d: v.userData.dim, p: v.position, r: v.rotation.y }))
+        };
+        const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Plan_Export.json`; a.click();
+    };
     window.loadFromFile = (e) => { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = (ev) => { loadData(ev.target.result); saveState(); resetView(); }; reader.readAsText(file); };
     
     function loadData(jsonStr) { 
         if (!jsonStr) return; 
-        try { const data = JSON.parse(jsonStr); const list = data.v ? data.v : data; if(data.c) window.setContainer(data.c, true, true); vehicles.forEach(v => scene.remove(v)); vehicles.length = 0; list.forEach(i => { const obj = createObj(i.l, i.n, i.d.w, i.d.h, i.d.d, i.t); obj.position.set(i.p.x, i.p.y, i.p.z); obj.rotation.y = i.r; scene.add(obj); vehicles.push(obj); }); window.updateDim(); checkCol(); } catch (err) {} 
+        try {
+            const data = JSON.parse(jsonStr);
+            vehicles.forEach(v => scene.remove(v)); vehicles.length = 0;
+            containers.forEach(c => scene.remove(c)); containers.length = 0;
+
+            if (data.containers && Array.isArray(data.containers)) {
+                data.containers.forEach(c => createContainerGroup(c.size, c.x, c.z));
+            } else {
+                createContainerGroup(data.c || 40, 0, 0);
+            }
+
+            const list = data.v ? data.v : (Array.isArray(data) ? data : []);
+            list.forEach(i => {
+                const obj = createObj(i.l, i.n, i.d.w, i.d.h, i.d.d, i.t);
+                obj.position.set(i.p.x, i.p.y, i.p.z); obj.rotation.y = i.r;
+                scene.add(obj); vehicles.push(obj);
+            });
+            selecionado = null;
+            window.updateDim(); checkCol();
+        } catch (err) {} 
     }
 
     let history = [], hIdx = -1;
     function saveState() { 
         if (hIdx < history.length - 1) history = history.slice(0, hIdx + 1); 
-        const snap = JSON.stringify({ c: contType, v: vehicles.map(v => ({ n: v.userData.nome, l: v.userData.layer, t: v.userData.type, d: v.userData.dim, p: v.position, r: v.rotation.y })) }); 
+        const snap = JSON.stringify({
+            containers: containers.map(c => ({ size: c.userData.size, x: c.position.x, z: c.position.z })),
+            v: vehicles.map(v => ({ n: v.userData.nome, l: v.userData.layer, t: v.userData.type, d: v.userData.dim, p: v.position, r: v.rotation.y }))
+        }); 
         history.push(snap); hIdx = history.length - 1; updateHist();
     }
     window.undo = () => { if (hIdx > 0) { loadData(history[--hIdx]); updateHist(); } };
@@ -502,56 +737,103 @@
     function checkCol() {
         let e = false; 
         scene.updateMatrixWorld(true); 
-        
         const eps = 0.0001; 
-        const doorBox = doorHeaderMesh ? new THREE.Box3().setFromObject(doorHeaderMesh) : null;
 
         vehicles.forEach(t => {
             const b = new THREE.Box3().setFromObject(t.userData.body);
-            
-            let c = (
-                b.min.x < -eps || 
-                b.max.x > C_C + eps || 
-                b.min.z < -C_L/2 - eps || 
-                b.max.z > C_L/2 + eps || 
-                b.min.y < -eps || 
-                b.max.y > C_A + eps
-            );
-            
-            if (doorBox && b.clone().expandByScalar(-eps).intersectsBox(doorBox)) {
-                c = true;
+            const c = getContainerForVehicle(t);
+            let col = false;
+
+            if (!c) {
+                col = true; // Fora de qualquer container
+            } else {
+                const { C_C, C_L, C_A, doorHeaderMesh } = c.userData;
+                const cx = c.position.x, cz = c.position.z;
+                if (b.min.x < cx - eps || b.max.x > cx + C_C + eps ||
+                    b.min.z < cz - C_L/2 - eps || b.max.z > cz + C_L/2 + eps ||
+                    b.min.y < -eps || b.max.y > C_A + eps) {
+                    col = true;
+                }
+                const doorBox = new THREE.Box3().setFromObject(doorHeaderMesh);
+                if (b.clone().expandByScalar(-eps).intersectsBox(doorBox)) col = true;
             }
 
             vehicles.forEach(o => { 
                 if (t !== o && b.clone().expandByScalar(-eps).intersectsBox(new THREE.Box3().setFromObject(o.userData.body))) {
-                    c = true; 
+                    col = true; 
                 }
             });
             
-            t.userData.body.material.color.setHex(c ? 0xef4444 : t.userData.corOrig); 
-            if (c) e = true;
+            t.userData.body.material.color.setHex(col ? 0xef4444 : t.userData.corOrig); 
+            if (col) e = true;
         });
         document.getElementById('alert').style.display = e ? 'block' : 'none'; 
         highlightSelected();
     }
 
-    let dragging = false; const ray = new THREE.Raycaster(); const m = new THREE.Vector2(); const pXZ = new THREE.Plane(new THREE.Vector3(0,1,0), 0); const pY = new THREE.Plane(); const pI = new THREE.Vector3(), off = new THREE.Vector3();
+    let dragging = false, rightClickElevating = false;
+    let draggedContChildren = [];
+    const ray = new THREE.Raycaster(); const m = new THREE.Vector2();
+    const pXZ = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+    const pY = new THREE.Plane();
+    const pI = new THREE.Vector3(), off = new THREE.Vector3();
 
     function onDown(e) {
         if(document.getElementById('modalVehicle').style.display === 'flex' || document.getElementById('modalCustom').style.display === 'flex' || document.getElementById('modalWood').style.display === 'flex') return;
         if (e.target !== renderer.domElement) return;
 
+        // --- BOTÃO DIREITO DO MOUSE: Move verticalmente APENAS se houver trator/madeira selecionado ---
+        if (e.button === 2) {
+            if (selecionado && !selecionado.userData.isContainer) {
+                e.preventDefault();
+                controls.enabled = false;
+                dragging = true;
+                rightClickElevating = true;
+                m.x = (e.clientX/window.innerWidth)*2-1; m.y = -(e.clientY/window.innerHeight)*2+1;
+                ray.setFromCamera(m, camera);
+                pY.setFromNormalAndCoplanarPoint(new THREE.Vector3().copy(camera.getWorldDirection(new THREE.Vector3())).setY(0).normalize(), selecionado.position);
+                if (ray.ray.intersectPlane(pY, pI)) off.copy(selecionado.position).sub(pI);
+            }
+            return;
+        }
+
         const x = e.touches ? e.touches[0].clientX : e.clientX, y = e.touches ? e.touches[0].clientY : e.clientY;
         m.x = (x/window.innerWidth)*2-1; m.y = -(y/window.innerHeight)*2+1; ray.setFromCamera(m, camera);
-        const hits = ray.intersectObjects(vehicles.filter(v => v.visible), true);
         
+        // 1. Checa clique em veículos/madeiras
+        const hits = ray.intersectObjects(vehicles.filter(v => v.visible), true);
         if (hits.length > 0) {
-            controls.enabled = false; dragging = true; let t = hits[0].object; while(t.parent && !vehicles.includes(t)) t = t.parent; selecionado = t;
-            if (moveY) { pY.setFromNormalAndCoplanarPoint(new THREE.Vector3().copy(camera.getWorldDirection(new THREE.Vector3())).setY(0).normalize(), selecionado.position); if (ray.ray.intersectPlane(pY, pI)) off.copy(selecionado.position).sub(pI); } 
-            else { pXZ.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0), selecionado.position); if (ray.ray.intersectPlane(pXZ, pI)) off.copy(selecionado.position).sub(pI); }
-        } else {
-            selecionado = null;
+            controls.enabled = false; dragging = true; rightClickElevating = false;
+            let t = hits[0].object; while(t.parent && !vehicles.includes(t)) t = t.parent;
+            selecionado = t;
+            const c = getContainerForVehicle(t); if (c) activeCont = c;
+            if (moveY) {
+                pY.setFromNormalAndCoplanarPoint(new THREE.Vector3().copy(camera.getWorldDirection(new THREE.Vector3())).setY(0).normalize(), selecionado.position);
+                if (ray.ray.intersectPlane(pY, pI)) off.copy(selecionado.position).sub(pI);
+            } else {
+                pXZ.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0), selecionado.position);
+                if (ray.ray.intersectPlane(pXZ, pI)) off.copy(selecionado.position).sub(pI);
+            }
+            highlightSelected();
+            return;
         }
+
+        // 2. Checa clique nas vigas do Container
+        const allBeams = containers.flatMap(c => c.userData.beams);
+        const contHits = ray.intersectObjects(allBeams, false);
+        if (contHits.length > 0) {
+            controls.enabled = false; dragging = true; rightClickElevating = false;
+            let c = contHits[0].object.parent;
+            selecionado = c; activeCont = c;
+            draggedContChildren = vehicles.filter(v => getContainerForVehicle(v) === c);
+            pXZ.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0), c.position);
+            if (ray.ray.intersectPlane(pXZ, pI)) off.copy(c.position).sub(pI);
+            highlightSelected();
+            return;
+        }
+
+        // 3. Clicou no vazio
+        selecionado = null;
         highlightSelected();
     }
 
@@ -560,18 +842,48 @@
         const x = e.touches ? e.touches[0].clientX : e.clientX, y = e.touches ? e.touches[0].clientY : e.clientY;
         m.x = (x/window.innerWidth)*2-1; m.y = -(y/window.innerHeight)*2+1; ray.setFromCamera(m, camera);
         
-        if (moveY) { if(ray.ray.intersectPlane(pY, pI)) selecionado.position.y = pI.y + off.y; }
-        else { if(ray.ray.intersectPlane(pXZ, pI)) { selecionado.position.x = pI.x + off.x; selecionado.position.z = pI.z + off.z; } }
+        // Arrastando o Container inteiro (com todos os veículos dentro)
+        if (selecionado.userData.isContainer) {
+            if (ray.ray.intersectPlane(pXZ, pI)) {
+                const newX = pI.x + off.x;
+                const newZ = pI.z + off.z;
+                const dx = newX - selecionado.position.x;
+                const dz = newZ - selecionado.position.z;
+                selecionado.position.x = newX;
+                selecionado.position.z = newZ;
+                draggedContChildren.forEach(v => {
+                    v.position.x += dx;
+                    v.position.z += dz;
+                });
+            }
+            window.updateDim(); checkCol();
+            return;
+        }
+
+        const isVerticalMove = moveY || rightClickElevating;
+
+        if (isVerticalMove) {
+            if (ray.ray.intersectPlane(pY, pI)) selecionado.position.y = pI.y + off.y;
+        } else {
+            if (ray.ray.intersectPlane(pXZ, pI)) {
+                selecionado.position.x = pI.x + off.x;
+                selecionado.position.z = pI.z + off.z;
+            }
+        }
         
         if (useSnap) {
             const snapT = 0.05; 
             let sDim = getCurrentWorldDim(selecionado); let mw = sDim.w; let md = sDim.d;
+            const c = getContainerForVehicle(selecionado) || getNearestContainer(selecionado);
             
-            if (!moveY) {
-                if (Math.abs((selecionado.position.x - mw/2) - 0) < snapT) selecionado.position.x = mw/2;
-                if (Math.abs((selecionado.position.x + mw/2) - C_C) < snapT) selecionado.position.x = C_C - mw/2;
-                if (Math.abs((selecionado.position.z - md/2) - (-C_L/2)) < snapT) selecionado.position.z = -C_L/2 + md/2;
-                if (Math.abs((selecionado.position.z + md/2) - C_L/2) < snapT) selecionado.position.z = C_L/2 - md/2;
+            if (!isVerticalMove && c) {
+                const { C_C, C_L } = c.userData;
+                const cx = c.position.x, cz = c.position.z;
+
+                if (Math.abs((selecionado.position.x - mw/2) - cx) < snapT) selecionado.position.x = cx + mw/2;
+                if (Math.abs((selecionado.position.x + mw/2) - (cx + C_C)) < snapT) selecionado.position.x = cx + C_C - mw/2;
+                if (Math.abs((selecionado.position.z - md/2) - (cz - C_L/2)) < snapT) selecionado.position.z = cz - C_L/2 + md/2;
+                if (Math.abs((selecionado.position.z + md/2) - (cz + C_L/2)) < snapT) selecionado.position.z = cz + C_L/2 - md/2;
                 
                 vehicles.forEach(o => {
                     if (o === selecionado || !o.visible) return;
@@ -586,7 +898,7 @@
                         if (Math.abs((selecionado.position.z + md/2) - (o.position.z - od/2)) < snapT) selecionado.position.z = o.position.z - od/2 - md/2;
                     }
                 });
-            } else {
+            } else if (isVerticalMove) {
                 if (Math.abs(selecionado.position.y) < snapT) selecionado.position.y = 0;
             }
         }
@@ -594,18 +906,25 @@
         window.updateDim(); checkCol();
     }
     
-    function onUp() { if (dragging) saveState(); dragging = false; controls.enabled = true; }
+    function onUp() {
+        if (dragging) saveState();
+        dragging = false;
+        rightClickElevating = false;
+        draggedContChildren = [];
+        controls.enabled = true;
+    }
 
     window.addEventListener('mousedown', onDown); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
     window.addEventListener('touchstart', onDown, {passive: false}); window.addEventListener('touchmove', onMove, {passive: false}); window.addEventListener('touchend', onUp);
     window.toggleLayer = (l) => { if(l==='Piso') vis1=!vis1; else vis2=!vis2; document.getElementById(l==='Piso'?'f1':'f2').classList.toggle('active'); vehicles.forEach(v=>{if(v.userData.layer===l)v.visible=(l==='Piso'?vis1:vis2)}); window.updateDim(); };
-    window.rotate = () => { if(selecionado) { selecionado.rotation.y += Math.PI/2; window.updateDim(); checkCol(); saveState(); } };
+    window.rotate = () => { if(selecionado && !selecionado.userData.isContainer) { selecionado.rotation.y += Math.PI/2; window.updateDim(); checkCol(); saveState(); } };
     window.toggleDim = () => { showDim = !showDim; window.updateDim(); };
 
     window.addEventListener('beforeunload', (e) => { if (vehicles.length > 0) { e.preventDefault(); e.returnValue = ''; } });
 
-    // Inicialização direta e segura para módulos ES6
     async function init() {
+        createContainerGroup(40, 0, 0);
+        resetView();
         saveState();
         await carregarCatalogo();
     }
