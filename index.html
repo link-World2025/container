@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>輸出積載シミュレーター v14.0</title>
+    <title>輸出積載シミュレーター v15.0</title>
     <style>
         :root {
             --primary: #3b82f6; --accent: #10b981; --danger: #ef4444;
@@ -99,23 +99,94 @@
         .floating-top-right { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; pointer-events: auto; z-index: 1000; }
         .float-btn { background: rgba(30, 41, 59, 0.9); backdrop-filter: blur(5px); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 10px 14px; font-size: 11px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
 
-        /* MODAIS */
+        /* JANELA FLUTUANTE ARRASTÁVEL DO CATÁLOGO (NÃO BLOQUEIA O 3D) */
+        .floating-catalog {
+            position: fixed; top: 64px; right: 170px;
+            width: 340px; max-width: calc(100vw - 24px);
+            background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px);
+            border: 1px solid var(--primary); border-radius: 12px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+            display: none; flex-direction: column;
+            z-index: 260; pointer-events: auto; overflow: hidden;
+        }
+        .float-win-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; background: rgba(30, 41, 59, 0.95);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            cursor: grab; touch-action: none; gap: 8px;
+        }
+        .float-win-header:active { cursor: grabbing; }
+        .float-win-title {
+            font-size: 13px; font-weight: bold; color: var(--accent);
+            display: flex; align-items: center; gap: 6px; white-space: nowrap;
+        }
+        .floor-pills { display: flex; gap: 4px; background: #0f172a; padding: 3px; border-radius: 6px; border: 1px solid #334155; }
+        .floor-pill {
+            border: none; background: transparent; color: #94a3b8;
+            font-size: 10px; font-weight: bold; padding: 4px 8px; border-radius: 4px;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .floor-pill.active-1f { background: var(--accent); color: #000; }
+        .floor-pill.active-2f { background: var(--primary); color: #fff; }
+        .float-win-close {
+            background: rgba(255,255,255,0.08); border: none; color: white;
+            width: 28px; height: 28px; border-radius: 6px; font-size: 15px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .float-win-close:hover { background: var(--danger); }
+
+        .float-win-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+        /* Tela de Seleção de Variações (Cabine / Rodas) */
+        .variant-top-bar { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; }
+        .btn-back-list {
+            background: #334155; color: white; border: none; border-radius: 6px;
+            padding: 6px 10px; font-size: 11px; font-weight: bold; cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-back-list:hover { background: #475569; }
+        .variant-model-name { font-size: 13px; font-weight: bold; color: #38bdf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .variant-item {
+            background: #1e293b; padding: 11px 12px; border-radius: 8px; cursor: pointer;
+            border: 2px solid transparent; display: flex; flex-direction: column; gap: 3px;
+            transition: all 0.12s;
+        }
+        .variant-item:hover, .variant-item.selected { border-color: var(--accent); background: rgba(16, 185, 129, 0.15); }
+        .variant-label { font-size: 13px; font-weight: bold; color: #f8fafc; }
+        .variant-dims { font-size: 11px; color: #94a3b8; }
+        .multi-badge {
+            display: inline-block; font-size: 9px; font-weight: bold;
+            background: rgba(245, 158, 11, 0.2); color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            padding: 1px 5px; border-radius: 4px; margin-left: 6px;
+        }
+        .cat-toast {
+            font-size: 11px; font-weight: bold; text-align: center;
+            color: #10b981; background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;
+            padding: 6px 8px; display: none;
+        }
+
+        /* MODAIS (Custom e Madeira) */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 999; pointer-events: auto; }
         .modal-box { background: var(--panel); border: 1px solid var(--primary); border-radius: 12px; width: 90%; max-width: 420px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 12px; }
         .modal-header { display: flex; justify-content: space-between; align-items: center; color: var(--accent); font-weight: bold; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
         .modal-header button { background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
-        .search-bar { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 12px; color: white; font-size: 14px; outline: none; box-sizing: border-box; }
+        .search-bar { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 10px 12px; color: white; font-size: 13px; outline: none; box-sizing: border-box; user-select: text; }
         .search-bar:focus { border-color: var(--primary); }
-        .veh-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 5px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
-        .veh-item { background: #1e293b; padding: 12px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; font-size: 13px; display: flex; justify-content: space-between; align-items: center; transition: all 0.1s; }
+        .veh-list { max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+        .veh-item { background: #1e293b; padding: 10px 12px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; transition: all 0.1s; }
         .veh-item:hover { background: #334155; }
         .veh-item.selected { border-color: var(--accent); background: rgba(16, 185, 129, 0.15); }
-        .veh-item span { opacity: 0.6; font-size: 11px; }
+        .veh-item .veh-dims { opacity: 0.65; font-size: 10px; white-space: nowrap; }
 
         @media (max-width: 1023px) {
             .panel-handle { top: auto !important; bottom: 110px !important; }
             .tabs-bar { left: 10px; top: 50px; right: 10px; }
             .tabs-bar.panel-closed { left: 10px; }
+            .floating-catalog { top: 92px; right: 12px; width: 300px; }
+            .veh-list { max-height: 210px; }
         }
 
         @media (min-width: 1024px) and (min-height: 601px) {
@@ -138,7 +209,8 @@
             .btn-group { display: flex !important; flex-direction: row !important; gap: 6px !important; pointer-events: auto !important; }
             button.main { padding: 8px 12px !important; font-size: 10px !important; border-radius: 6px !important; }
             .modal-box { max-height: 90vh; padding: 10px; overflow-y: auto; touch-action: pan-y; }
-            .veh-list { max-height: 110px; }
+            .floating-catalog { top: 48px; right: 12px; width: 310px; }
+            .veh-list { max-height: 130px; }
             .tabs-bar { left: 270px; top: 10px; right: 185px; }
             .tabs-bar.panel-closed { left: 10px; }
         }
@@ -165,6 +237,37 @@
     <!-- BARRA DE ABAS (WORKSPACES) -->
     <div id="tabsBar" class="tabs-bar"></div>
 
+    <!-- JANELA FLUTUANTE E ARRASTÁVEL DE VEÍCULOS (NÃO BLOQUEIA O CONTAINER) -->
+    <div id="floatingCatalog" class="floating-catalog">
+        <div id="catalogDragHandle" class="float-win-header">
+            <div class="float-win-title">⠿ 車両リスト</div>
+            <div class="floor-pills">
+                <button id="pill1F" class="floor-pill active-1f" onclick="setCatalogFloor('Piso')">下段 (1F)</button>
+                <button id="pill2F" class="floor-pill" onclick="setCatalogFloor('Topo')">上段 (2F)</button>
+            </div>
+            <button class="float-win-close" onclick="closeCatalog()" title="閉じる">✕</button>
+        </div>
+        <div class="float-win-body">
+            <!-- VIEW 1: Lista de Máquinas -->
+            <div id="catListView" style="display:flex; flex-direction:column; gap:8px;">
+                <input type="text" id="vehSearch" class="search-bar" placeholder="🔍 型式を検索 (例: KUBOTA)...">
+                <div id="vehList" class="veh-list"></div>
+            </div>
+
+            <!-- VIEW 2: Seleção de Variação (Cabine / Rodas / Alturas) -->
+            <div id="catVariantView" style="display:none; flex-direction:column; gap:8px;">
+                <div class="variant-top-bar">
+                    <button class="btn-back-list" onclick="backToCatalogList()">← 戻る</button>
+                    <div id="variantModelTitle" class="variant-model-name"></div>
+                </div>
+                <div style="font-size:10px; color:#94a3b8;">積載仕様（キャビン・タイヤ有無など）を選択してください：</div>
+                <div id="variantList" class="veh-list"></div>
+            </div>
+
+            <div id="catToast" class="cat-toast"></div>
+        </div>
+    </div>
+
     <div id="mainPanel" class="panel">
         <div class="panel-handle">
             <button class="handle-btn toggle" onclick="toggleMenu()" id="tglBtn">メニュー<br>閉じる</button>
@@ -173,7 +276,7 @@
         </div>
         
         <div class="panel-content">
-            <div style="color:var(--accent); font-weight:800; font-size:16px; margin-bottom:10px; letter-spacing: 1px;">CONTAINER SIMULATOR</div>
+            <div style="color:var(--accent); font-weight:800; font-size:16px; margin-bottom:10px; letter-spacing: 1px;">JAPAN EXPORT PRO</div>
             
             <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">選択中のコンテナサイズ変更</div>
             <div class="btn-row" style="margin-bottom: 8px;">
@@ -248,15 +351,7 @@
     </div>
 </div>
 
-<!-- MODAIS -->
-<div id="modalVehicle" class="modal-overlay">
-    <div class="modal-box">
-        <div class="modal-header">車両を選択 <button onclick="closeModal('modalVehicle')">✕</button></div>
-        <input type="text" id="vehSearch" class="search-bar" placeholder="🔍 型式を検索 (例: KUBOTA)...">
-        <div id="vehList" class="veh-list"></div>
-    </div>
-</div>
-
+<!-- MODAIS (Custom e Madeira) -->
 <div id="modalCustom" class="modal-overlay">
     <div class="modal-box">
         <div class="modal-header">自由指定 (カスタム) <button onclick="closeModal('modalCustom')">✕</button></div>
@@ -284,15 +379,16 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const fallbackTractors = [
+        {
+            n: "MITSUBISHI MT335 cabin", c: 278, l: 140, a: 198,
+            opcoes: [
+                { label: "通常 (キャビン有)", c: 278, l: 140, a: 198 },
+                { label: "キャビン外し", a: 131 }
+            ]
+        },
         { n: "KUBOTA L2201S", c: 246, l: 113, a: 135 },
         { n: "YANMAR F16D", c: 230, l: 105, a: 130 },
-        { n: "ISEKI TU1700", c: 235, l: 110, a: 130 },
-        { n: "KUBOTA GL200", c: 270, l: 125, a: 145 },
-        { n: "KUBOTA B1400", c: 215, l: 105, a: 125 },
-        { n: "YANMAR Ke-4", c: 210, l: 100, a: 125 },
-        { n: "YANMAR AF22", c: 260, l: 115, a: 135 },
-        { n: "ISEKI TX1500", c: 200, l: 105, a: 120 },
-        { n: "MITSUBISHI MT160", c: 220, l: 105, a: 125 }
+        { n: "ISEKI TU1700", c: 235, l: 110, a: 130 }
     ];
 
     let dbTractors = [];
@@ -305,6 +401,16 @@
         } catch (erro) {
             dbTractors = fallbackTractors;
         }
+    }
+
+    // Helper para pegar dimensões base mesmo se o JSON tiver apenas "opcoes"
+    function getBaseDims(t) {
+        const firstOpt = (t.opcoes && t.opcoes.length > 0) ? t.opcoes[0] : {};
+        return {
+            c: Number(t.c ?? firstOpt.c ?? 200),
+            l: Number(t.l ?? firstOpt.l ?? 100),
+            a: Number(t.a ?? firstOpt.a ?? 120)
+        };
     }
 
     const DOOR_DEPTH = 0.15;
@@ -321,7 +427,13 @@
     controls.dampingFactor = 0.05;
     controls.zoomSpeed = 2.5;
 
-    window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth/window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        clampCatalogPosition();
+    });
+
     window.toggleMenu = () => {
         const p = document.getElementById('mainPanel');
         const tb = document.getElementById('tabsBar');
@@ -398,7 +510,6 @@
 
     window.switchTab = (idx) => {
         if (idx === activeTabIdx || idx < 0 || idx >= tabs.length) return;
-        // Salva estado atual na aba antiga
         tabs[activeTabIdx].currentSnap = getCurrentSceneSnapshot();
         activeTabIdx = idx;
         const targetTab = tabs[activeTabIdx];
@@ -665,7 +776,6 @@
         else { panel.style.display = 'none'; btn.classList.remove('edit-active'); }
     };
 
-    // --- ATUALIZA PAINEL DE EDIÇÃO OU LISTA DE RESUMO DO CONTAINER ---
     function syncEditPanel() {
         const panel = document.getElementById('edit-panel');
         const fields = document.getElementById('edit-fields');
@@ -680,7 +790,6 @@
             title.innerText = `--- 選択中: ${selecionado.userData.size}ft コンテナ ---`;
             btnDel.innerText = '🗑️ このコンテナと中身を削除';
 
-            // Filtra apenas os tratores (ignora madeiras 'wood') dentro deste container
             const insideTractors = vehicles.filter(v => v.userData.type !== 'wood' && getContainerForVehicle(v) === selecionado);
             document.getElementById('summary-count').innerText = `${insideTractors.length}台`;
             const listEl = document.getElementById('summary-list');
@@ -718,27 +827,176 @@
         pName.value = selecionado.userData.nome; document.getElementById('iC').value = selecionado.userData.dim.w; document.getElementById('iL').value = selecionado.userData.dim.d; document.getElementById('iA').value = selecionado.userData.dim.h;
     }
 
-    // MODAIS
-    let targetL = 'Piso'; let selIdx = 0;
+    // --- JANELA FLUTUANTE ARRASTÁVEL DO CATÁLOGO + SELETOR DE VARIAÇÕES ---
+    let targetL = 'Piso';
+    let selIdx = 0;
+    let toastTimer = null;
+
+    const catalogEl = document.getElementById('floatingCatalog');
+    const dragHandle = document.getElementById('catalogDragHandle');
+
+    function showCatToast(msg) {
+        const el = document.getElementById('catToast');
+        el.innerText = msg;
+        el.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.style.display = 'none'; }, 1600);
+    }
+
+    function clampCatalogPosition() {
+        if (catalogEl.style.display !== 'flex') return;
+        const rect = catalogEl.getBoundingClientRect();
+        let left = rect.left;
+        let top = rect.top;
+        const maxLeft = Math.max(0, window.innerWidth - rect.width - 8);
+        const maxTop = Math.max(0, window.innerHeight - 60);
+        if (left > maxLeft) left = maxLeft;
+        if (left < 8) left = 8;
+        if (top > maxTop) top = maxTop;
+        if (top < 8) top = 8;
+        if (catalogEl.style.left) {
+            catalogEl.style.left = left + 'px';
+            catalogEl.style.top = top + 'px';
+        }
+    }
+
+    // Lógica de arrastar a janela flutuante (Mouse + Touch)
+    let winDragging = false, winStartX = 0, winStartY = 0, winOrigLeft = 0, winOrigTop = 0;
+
+    function startWinDrag(e) {
+        if (e.target.closest('button')) return; // Não arrasta ao clicar nos botões do cabeçalho
+        winDragging = true;
+        const rect = catalogEl.getBoundingClientRect();
+        catalogEl.style.right = 'auto';
+        catalogEl.style.left = rect.left + 'px';
+        catalogEl.style.top = rect.top + 'px';
+        winOrigLeft = rect.left;
+        winOrigTop = rect.top;
+        winStartX = e.touches ? e.touches[0].clientX : e.clientX;
+        winStartY = e.touches ? e.touches[0].clientY : e.clientY;
+    }
+
+    function moveWinDrag(e) {
+        if (!winDragging) return;
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        const rect = catalogEl.getBoundingClientRect();
+        let newLeft = winOrigLeft + (cx - winStartX);
+        let newTop = winOrigTop + (cy - winStartY);
+        newLeft = Math.max(4, Math.min(window.innerWidth - rect.width - 4, newLeft));
+        newTop = Math.max(4, Math.min(window.innerHeight - 50, newTop));
+        catalogEl.style.left = newLeft + 'px';
+        catalogEl.style.top = newTop + 'px';
+    }
+
+    function endWinDrag() { winDragging = false; }
+
+    dragHandle.addEventListener('mousedown', startWinDrag);
+    window.addEventListener('mousemove', moveWinDrag);
+    window.addEventListener('mouseup', endWinDrag);
+    dragHandle.addEventListener('touchstart', startWinDrag, { passive: true });
+    window.addEventListener('touchmove', moveWinDrag, { passive: true });
+    window.addEventListener('touchend', endWinDrag);
+
+    window.setCatalogFloor = (layer) => {
+        targetL = layer;
+        const p1 = document.getElementById('pill1F');
+        const p2 = document.getElementById('pill2F');
+        p1.className = 'floor-pill' + (layer === 'Piso' ? ' active-1f' : '');
+        p2.className = 'floor-pill' + (layer === 'Topo' ? ' active-2f' : '');
+    };
+
+    window.closeCatalog = () => {
+        catalogEl.style.display = 'none';
+    };
+
+    window.backToCatalogList = () => {
+        document.getElementById('catVariantView').style.display = 'none';
+        document.getElementById('catListView').style.display = 'flex';
+        if (window.innerWidth >= 1024) document.getElementById('vehSearch').focus();
+    };
+
     window.closeModal = (id) => document.getElementById(id).style.display = 'none';
-    window.openVehModal = (layer) => { targetL = layer; document.getElementById('modalVehicle').style.display = 'flex'; document.getElementById('vehSearch').value = ''; renderList(''); document.getElementById('vehSearch').focus(); };
+
+    window.openVehModal = (layer) => {
+        setCatalogFloor(layer);
+        catalogEl.style.display = 'flex';
+        backToCatalogList();
+        renderList(document.getElementById('vehSearch').value || '');
+        if (window.innerWidth >= 1024) document.getElementById('vehSearch').focus();
+        clampCatalogPosition();
+    };
+
+    function openVariantPicker(tractor) {
+        const base = getBaseDims(tractor);
+        document.getElementById('catListView').style.display = 'none';
+        document.getElementById('catVariantView').style.display = 'flex';
+        document.getElementById('variantModelTitle').innerText = tractor.n;
+
+        const vList = document.getElementById('variantList');
+        vList.innerHTML = '';
+
+        tractor.opcoes.forEach((opt) => {
+            const c = Number(opt.c ?? base.c);
+            const l = Number(opt.l ?? base.l);
+            const a = Number(opt.a ?? base.a);
+            const label = opt.label || '標準';
+
+            const item = document.createElement('div');
+            item.className = 'variant-item';
+            item.innerHTML = `
+                <div class="variant-label">${label}</div>
+                <div class="variant-dims">全長 ${c} × 全幅 ${l} × <strong style="color:#fbbf24;">全高 ${a} cm</strong></div>
+            `;
+            item.onclick = () => {
+                const fullName = `${tractor.n} (${label})`;
+                injectObj(fullName, c, a, l);
+                showCatToast(`✅ ${fullName} を${targetL === 'Piso' ? '下段' : '上段'}に追加`);
+                backToCatalogList();
+            };
+            vList.appendChild(item);
+        });
+    }
 
     function renderList(query) {
         const list = document.getElementById('vehList'); list.innerHTML = '';
-        const filt = dbTractors.filter(t => t.n && t.n.toLowerCase().includes(query.toLowerCase())); if(selIdx >= filt.length + 1) selIdx = 0;
+        const filt = dbTractors.filter(t => t.n && t.n.toLowerCase().includes(query.toLowerCase()));
+        if (selIdx >= filt.length + 1) selIdx = 0;
+
         filt.forEach((t, i) => {
-            const d = document.createElement('div'); d.className = 'veh-item' + (i === selIdx ? ' selected' : '');
-            d.innerHTML = `<div>${t.n}</div> <span>${t.c} x ${t.l} x ${t.a} cm</span>`;
-            d.onclick = () => { closeModal('modalVehicle'); injectObj(t.n, t.c, t.a, t.l); }; list.appendChild(d);
+            const base = getBaseDims(t);
+            const hasVariants = Array.isArray(t.opcoes) && t.opcoes.length > 0;
+            const d = document.createElement('div');
+            d.className = 'veh-item' + (i === selIdx ? ' selected' : '');
+            d.innerHTML = `
+                <div style="overflow:hidden; text-overflow:ellipsis;">
+                    ${t.n}${hasVariants ? `<span class="multi-badge">⚙️ ${t.opcoes.length}仕様</span>` : ''}
+                </div>
+                <span class="veh-dims">${base.c}×${base.l}×${base.a}</span>
+            `;
+            d.onclick = () => {
+                if (hasVariants) {
+                    openVariantPicker(t);
+                } else {
+                    injectObj(t.n, base.c, base.a, base.l);
+                    showCatToast(`✅ ${t.n} を${targetL === 'Piso' ? '下段' : '上段'}に追加`);
+                }
+            };
+            list.appendChild(d);
         });
-        const custIdx = filt.length; const cDiv = document.createElement('div'); cDiv.className = 'veh-item' + (custIdx === selIdx ? ' selected' : '');
-        cDiv.innerHTML = `<div style="color:var(--accent); font-weight:bold;">+ 自由指定 (カスタム)</div> <span>自由な寸法</span>`;
-        cDiv.onclick = () => { closeModal('modalVehicle'); document.getElementById('modalCustom').style.display = 'flex'; }; list.appendChild(cDiv);
+
+        const custIdx = filt.length;
+        const cDiv = document.createElement('div');
+        cDiv.className = 'veh-item' + (custIdx === selIdx ? ' selected' : '');
+        cDiv.innerHTML = `<div style="color:var(--accent); font-weight:bold;">+ 自由指定 (カスタム)</div> <span class="veh-dims">自由な寸法</span>`;
+        cDiv.onclick = () => { document.getElementById('modalCustom').style.display = 'flex'; };
+        list.appendChild(cDiv);
     }
 
     document.getElementById('vehSearch').addEventListener('input', (e) => { selIdx = 0; renderList(e.target.value); });
     document.getElementById('vehSearch').addEventListener('keydown', (e) => {
-        const items = document.querySelectorAll('.veh-item');
+        const items = document.querySelectorAll('#vehList .veh-item');
+        if (items.length === 0) return;
         if (e.key === 'ArrowDown') { e.preventDefault(); selIdx = (selIdx + 1) % items.length; renderList(e.target.value); items[selIdx].scrollIntoView({block: 'nearest'}); } 
         else if (e.key === 'ArrowUp') { e.preventDefault(); selIdx = (selIdx - 1 + items.length) % items.length; renderList(e.target.value); items[selIdx].scrollIntoView({block: 'nearest'}); } 
         else if (e.key === 'Enter') { e.preventDefault(); items[selIdx].click(); }
@@ -837,6 +1095,9 @@
             return;
         }
         if (e.key === 'Escape') {
+            if (document.getElementById('catVariantView').style.display === 'flex') {
+                e.preventDefault(); backToCatalogList(); return;
+            }
             if (selecionado && selecionado.userData.isContainer) {
                 e.preventDefault(); deleteSelected();
             } else {
@@ -885,7 +1146,7 @@
     window.saveToFile = () => {
         if (tabs[activeTabIdx]) tabs[activeTabIdx].currentSnap = getCurrentSceneSnapshot();
         const exportPayload = {
-            version: 14,
+            version: 15,
             activeTabIdx,
             tabs: tabs.map(t => ({ name: t.name, snap: JSON.parse(t.currentSnap) }))
         };
@@ -1032,7 +1293,8 @@
     const pI = new THREE.Vector3(), off = new THREE.Vector3();
 
     function onDown(e) {
-        if(document.getElementById('modalVehicle').style.display === 'flex' || document.getElementById('modalCustom').style.display === 'flex' || document.getElementById('modalWood').style.display === 'flex') return;
+        // Permite mexer no container e nos tratores mesmo com a janela flutuante do catálogo aberta!
+        if (document.getElementById('modalCustom').style.display === 'flex' || document.getElementById('modalWood').style.display === 'flex') return;
         if (e.target !== renderer.domElement) return;
 
         if (e.button === 2) {
@@ -1148,26 +1410,21 @@
                     }
                 });
             } else if (isVerticalMove) {
-                // 1. Snap no chão do container (Y = 0)
                 if (Math.abs(selecionado.position.y) < snapT) selecionado.position.y = 0;
 
-                // 2. Empilhamento Magnético Vertical (em cima de madeiras ou tratores abaixo)
                 vehicles.forEach(o => {
                     if (o === selecionado || !o.visible) return;
                     let oDim = getCurrentWorldDim(o);
                     let ow = oDim.w, od = oDim.d, oh = o.userData.dim.h / 100;
 
-                    // Verifica se há sobreposição horizontal (em X e Z) entre as duas peças
                     const overlapX = Math.abs(selecionado.position.x - o.position.x) < (mw + ow) / 2;
                     const overlapZ = Math.abs(selecionado.position.z - o.position.z) < (md + od) / 2;
 
                     if (overlapX && overlapZ) {
                         const targetTopY = o.position.y + oh;
-                        // Cola a base do objeto selecionado no topo do objeto abaixo
                         if (Math.abs(selecionado.position.y - targetTopY) < snapT) {
                             selecionado.position.y = targetTopY;
                         }
-                        // Cola o topo do objeto selecionado na base de um objeto acima
                         const targetBottomY = o.position.y - mh;
                         if (Math.abs(selecionado.position.y - targetBottomY) < snapT) {
                             selecionado.position.y = targetBottomY;
